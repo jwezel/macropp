@@ -1,0 +1,14 @@
+format:
+  maxLineLength: 128
+  indentWidth: 2
+  groupSeparation: 1
+  structSeparation: 1
+  lineEnding: preserve
+
+files:
+  include:
+    - '*.hpp'
+    - '*.cpp'
+  exclude:
+    - 'build/**'
+    - 'builddir/**'
