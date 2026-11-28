@@ -1,0 +1,15 @@
+profile: custom
+input: examples/sample.cpp
+macros:
+  - examples/ops.macro
+keep_directives: false
+allow_shadow: false
+
+lexers:
+  custom:
+    directive_prefix: "/@"
+    raw_directives: false
+    line_comment: "//"
+    block_comment: ["/*", "*/"]
+    string_delims: ["\"", "'"]
+    operators: ["+", "-", "*", "*%", "-&", "(", ")", ";", ",", "=", "."]
