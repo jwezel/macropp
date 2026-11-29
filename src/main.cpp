@@ -1,3 +1,10 @@
+#if defined(__APPLE__) && defined(__clang__)
+#  ifndef _LIBCPP_ENABLE_CXX20_REMOVED_TYPE_TRAITS
+#    define _LIBCPP_ENABLE_CXX20_REMOVED_TYPE_TRAITS
+#  endif
+#endif
+
+#include <type_traits>
 #include <clipp.h>
 #include <algorithm>
 #include <fstream>
