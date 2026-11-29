@@ -5,7 +5,7 @@ templates, using Pratt-style precedence.
 
 [![C++](https://img.shields.io/badge/C%2B%2B-23-blue)](https://isocpp.org/)
 [![CI](https://github.com/jwezel/macropp/actions/workflows/ci.yml/badge.svg)](https://github.com/jwezel/macropp/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-green)](#license)
+[![License](https://img.shields.io/badge/license-GPL--2.0-blue)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](#known-issues-and-limitations)
 
 ## Table of contents
@@ -289,8 +289,10 @@ Documentation changes are welcome too; the manual is `docs/user-manual.md`.
 
 ## License
 
-macropp is distributed under the MIT license. Copyright (c) macropp
-contributors.
+macropp is distributed under the GNU General Public License, version 2
+(GPL-2.0-only). Copyright (c) macropp contributors.
+
+See [LICENSE](LICENSE) for the full license text.
 
 ## Acknowledgments
 
