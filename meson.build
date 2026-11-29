@@ -9,6 +9,7 @@ inc = include_directories('include')
 
 clipp_dep = dependency('clipp', method: 'pkg-config', required: true)
 glaze_dep = dependency('glaze', method: 'pkg-config', required: true)
+doctest_dep = dependency('doctest', method: 'pkg-config', required: true)
 
 sources = files(
   'src/Model.cpp',
@@ -42,7 +43,7 @@ test_exe = executable(
   'tests/test_core.cpp',
   link_with: macropp_lib,
   include_directories: inc,
-  dependencies: [clipp_dep, glaze_dep],
+  dependencies: [clipp_dep, glaze_dep, doctest_dep],
 )
 
 test('core', test_exe)
