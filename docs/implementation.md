@@ -45,7 +45,7 @@ Requirements:
 
 - C++23 compiler
 - Meson and Ninja
-- Conan 2 (fetches clipp 1.2.3 and glaze 9.1.0)
+- Conan 2 (fetches clipp 1.2.3, glaze 9.1.0, and doctest 2.4.11)
 
 From the repository root:
 
@@ -54,6 +54,15 @@ conan install . --output-folder=build --build=missing
 meson setup builddir --native-file build/conan_meson_native.ini
 meson compile -C builddir
 meson test -C builddir --print-errorlogs
+```
+
+## Testing
+
+The test suite uses [doctest](https://github.com/doctest/doctest). `meson test`
+runs it through the build system; for the per-test report, run:
+
+```bash
+./builddir/test_core
 ```
 
 ## Run
@@ -170,6 +179,9 @@ Formatting is configured in `c++format.yaml` with a 128-column limit and
 2-space indentation. From the repository root:
 
 ```bash
-c++format --config c++format.yaml -i include src tests
-c++format --config c++format.yaml --check include src tests
+c++format --config c++format.yaml -i include src
+c++format --config c++format.yaml --check include src
 ```
+
+The test sources are excluded from `c++format` because its parser does not
+understand doctest's `TEST_CASE` macros.

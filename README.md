@@ -4,6 +4,7 @@ A small, language-agnostic macro processor that rewrites token patterns with
 templates, using Pratt-style precedence.
 
 [![C++](https://img.shields.io/badge/C%2B%2B-23-blue)](https://isocpp.org/)
+[![CI](https://github.com/jwezel/macropp/actions/workflows/ci.yml/badge.svg)](https://github.com/jwezel/macropp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-green)](#license)
 [![Status](https://img.shields.io/badge/status-prototype-orange)](#known-issues-and-limitations)
 
@@ -278,11 +279,12 @@ Code is formatted with `c++format` using a 128-column limit and two-space
 indentation:
 
 ```sh
-c++format --config c++format.yaml -i include src tests
-c++format --config c++format.yaml --check include src tests
+c++format --config c++format.yaml -i include src
+c++format --config c++format.yaml --check include src
 ```
 
-Please add a test for any behaviour you change. Tests live in `tests/`.
+Please add a test for any behaviour you change. Tests use
+[doctest](https://github.com/doctest/doctest) and live in `tests/`.
 Documentation changes are welcome too; the manual is `docs/user-manual.md`.
 
 ## License
