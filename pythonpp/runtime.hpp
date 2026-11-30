@@ -1662,6 +1662,108 @@ inline void set_add(const Value & value, const Value & item) {
   throw PyError("AttributeError", "object has no attribute 'add'");
 }
 
+inline bool SetHas(const std::vector<Value> & items, const Value & item) {
+  for (const auto & existing : items) {
+    if (equal(existing, item)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+inline void SetAddUnique(std::vector<Value> & items, const Value & item) {
+  if (!SetHas(items, item)) {
+    items.push_back(item);
+  }
+}
+
+inline std::vector<Value> SetUnionItems(const SetPtr & set, const std::vector<Value> & args) {
+  std::vector<Value> items = set->items;
+  for (const auto & arg : args) {
+    for (const auto & item : iter(arg)) {
+      SetAddUnique(items, item);
+    }
+  }
+  return items;
+}
+
+inline std::vector<Value> SetIntersectionItems(const SetPtr & set, const std::vector<Value> & args) {
+  std::vector<Value> items = set->items;
+  for (const auto & arg : args) {
+    std::vector<Value> kept;
+    for (const auto & item : items) {
+      if (contains(arg, item)) {
+        kept.push_back(item);
+      }
+    }
+    items = std::move(kept);
+  }
+  return items;
+}
+
+inline std::vector<Value> SetDifferenceItems(const SetPtr & set, const std::vector<Value> & args) {
+  std::vector<Value> items = set->items;
+  for (const auto & arg : args) {
+    std::vector<Value> kept;
+    for (const auto & item : items) {
+      if (!contains(arg, item)) {
+        kept.push_back(item);
+      }
+    }
+    items = std::move(kept);
+  }
+  return items;
+}
+
+inline std::vector<Value> SetSymmetricDifferenceItems(const SetPtr & set, const Value & other) {
+  std::vector<Value> unique;
+  for (const auto & item : iter(other)) {
+    SetAddUnique(unique, item);
+  }
+  std::vector<Value> items = set->items;
+  for (const auto & item : unique) {
+    bool removed = false;
+    for (auto it = items.begin(); it != items.end(); ++it) {
+      if (equal(*it, item)) {
+        items.erase(it);
+        removed = true;
+        break;
+      }
+    }
+    if (!removed) {
+      items.push_back(item);
+    }
+  }
+  return items;
+}
+
+inline bool SetIsSubset(const SetPtr & set, const Value & other) {
+  for (const auto & item : set->items) {
+    if (!contains(other, item)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+inline bool SetIsSuperset(const SetPtr & set, const Value & other) {
+  for (const auto & item : iter(other)) {
+    if (!SetHas(set->items, item)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+inline bool SetIsDisjoint(const SetPtr & set, const Value & other) {
+  for (const auto & item : iter(other)) {
+    if (SetHas(set->items, item)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 inline Value add(const Value & lhs, const Value & rhs) {
   if (is_int(lhs) && is_int(rhs)) {
     return as_int(lhs) + as_int(rhs);
@@ -1685,6 +1787,17 @@ inline Value add(const Value & lhs, const Value & rhs) {
 }
 
 inline Value sub(const Value & lhs, const Value & rhs) {
+  if (const auto left = std::get_if<SetPtr>(&lhs)) {
+    if (const auto right = std::get_if<SetPtr>(&rhs)) {
+      std::vector<Value> items;
+      for (const auto & item :(*left)->items) {
+        if (!SetHas((*right)->items, item)) {
+          items.push_back(item);
+        }
+      }
+      return MakeSet(std::move(items));
+    }
+  }
   if (is_int(lhs) && is_int(rhs)) {
     return as_int(lhs) - as_int(rhs);
   }
@@ -1863,14 +1976,39 @@ inline Value pow_(const Value & lhs, const Value & rhs) {
 }
 
 inline Value bit_and(const Value & lhs, const Value & rhs) {
+  if (const auto left = std::get_if<SetPtr>(&lhs)) {
+    if (const auto right = std::get_if<SetPtr>(&rhs)) {
+      std::vector<Value> items;
+      for (const auto & item :(*left)->items) {
+        if (SetHas((*right)->items, item)) {
+          items.push_back(item);
+        }
+      }
+      return MakeSet(std::move(items));
+    }
+  }
   return as_int(lhs) & as_int(rhs);
 }
 
 inline Value bit_or(const Value & lhs, const Value & rhs) {
+  if (const auto left = std::get_if<SetPtr>(&lhs)) {
+    if (const auto right = std::get_if<SetPtr>(&rhs)) {
+      std::vector<Value> items =(*left)->items;
+      for (const auto & item :(*right)->items) {
+        SetAddUnique(items, item);
+      }
+      return MakeSet(std::move(items));
+    }
+  }
   return as_int(lhs) | as_int(rhs);
 }
 
 inline Value bit_xor(const Value & lhs, const Value & rhs) {
+  if (const auto left = std::get_if<SetPtr>(&lhs)) {
+    if (const auto right = std::get_if<SetPtr>(&rhs)) {
+      return MakeSet(SetSymmetricDifferenceItems(*left, rhs));
+    }
+  }
   return as_int(lhs) ^ as_int(rhs);
 }
 
@@ -2051,20 +2189,180 @@ inline Value getattr(const Value & object, const std::string & name) {
     throw PyError("AttributeError", "list has no attribute '" + name + "'");
   }
   if (const auto set = std::get_if<SetPtr>(&object)) {
+    SetPtr setPtr = *set;
     if (name == "add") {
-      SetPtr setPtr = *set;
       return
         MakeFunction(
           "add",
           [setPtr](std::vector<Value> args) -> Value {
-            const auto & item = args.at(0);
-            for (const auto & existing : setPtr->items) {
-              if (equal(existing, item)) {
+            set_add(Value(setPtr), args.at(0));
+            return None();
+          }
+        );
+    }
+    if (name == "union") {
+      return
+        MakeFunction(
+          "union",
+          [setPtr](std::vector<Value> args) -> Value {
+            return MakeSet(SetUnionItems(setPtr, args));
+          }
+        );
+    }
+    if (name == "intersection") {
+      return
+        MakeFunction(
+          "intersection",
+          [setPtr](std::vector<Value> args) -> Value {
+            return MakeSet(SetIntersectionItems(setPtr, args));
+          }
+        );
+    }
+    if (name == "difference") {
+      return
+        MakeFunction(
+          "difference",
+          [setPtr](std::vector<Value> args) -> Value {
+            return MakeSet(SetDifferenceItems(setPtr, args));
+          }
+        );
+    }
+    if (name == "symmetric_difference") {
+      return
+        MakeFunction(
+          "symmetric_difference",
+          [setPtr](std::vector<Value> args) -> Value {
+            return MakeSet(SetSymmetricDifferenceItems(setPtr, args.at(0)));
+          }
+        );
+    }
+    if (name == "copy") {
+      return
+        MakeFunction(
+          "copy",
+          [setPtr](std::vector<Value>) -> Value {
+            return MakeSet(setPtr->items);
+          }
+        );
+    }
+    if (name == "update") {
+      return
+        MakeFunction(
+          "update",
+          [setPtr](std::vector<Value> args) -> Value {
+            setPtr->items = SetUnionItems(setPtr, args);
+            return None();
+          }
+        );
+    }
+    if (name == "intersection_update") {
+      return
+        MakeFunction(
+          "intersection_update",
+          [setPtr](std::vector<Value> args) -> Value {
+            setPtr->items = SetIntersectionItems(setPtr, args);
+            return None();
+          }
+        );
+    }
+    if (name == "difference_update") {
+      return
+        MakeFunction(
+          "difference_update",
+          [setPtr](std::vector<Value> args) -> Value {
+            setPtr->items = SetDifferenceItems(setPtr, args);
+            return None();
+          }
+        );
+    }
+    if (name == "symmetric_difference_update") {
+      return
+        MakeFunction(
+          "symmetric_difference_update",
+          [setPtr](std::vector<Value> args) -> Value {
+            setPtr->items = SetSymmetricDifferenceItems(setPtr, args.at(0));
+            return None();
+          }
+        );
+    }
+    if (name == "discard") {
+      return
+        MakeFunction(
+          "discard",
+          [setPtr](std::vector<Value> args) -> Value {
+            for (auto it = setPtr->items.begin(); it != setPtr->items.end(); ++it) {
+              if (equal(*it, args.at(0))) {
+                setPtr->items.erase(it);
+                break;
+              }
+            }
+            return None();
+          }
+        );
+    }
+    if (name == "remove") {
+      return
+        MakeFunction(
+          "remove",
+          [setPtr](std::vector<Value> args) -> Value {
+            for (auto it = setPtr->items.begin(); it != setPtr->items.end(); ++it) {
+              if (equal(*it, args.at(0))) {
+                setPtr->items.erase(it);
                 return None();
               }
             }
-            setPtr->items.push_back(item);
+            throw PyError("KeyError", "KeyError");
+          }
+        );
+    }
+    if (name == "pop") {
+      return
+        MakeFunction(
+          "pop",
+          [setPtr](std::vector<Value>) -> Value {
+            if (setPtr->items.empty()) {
+              throw PyError("KeyError", "pop from an empty set");
+            }
+            const Value item = setPtr->items.front();
+            setPtr->items.erase(setPtr->items.begin());
+            return item;
+          }
+        );
+    }
+    if (name == "clear") {
+      return
+        MakeFunction(
+          "clear",
+          [setPtr](std::vector<Value>) -> Value {
+            setPtr->items.clear();
             return None();
+          }
+        );
+    }
+    if (name == "issubset") {
+      return
+        MakeFunction(
+          "issubset",
+          [setPtr](std::vector<Value> args) -> Value {
+            return SetIsSubset(setPtr, args.at(0));
+          }
+        );
+    }
+    if (name == "issuperset") {
+      return
+        MakeFunction(
+          "issuperset",
+          [setPtr](std::vector<Value> args) -> Value {
+            return SetIsSuperset(setPtr, args.at(0));
+          }
+        );
+    }
+    if (name == "isdisjoint") {
+      return
+        MakeFunction(
+          "isdisjoint",
+          [setPtr](std::vector<Value> args) -> Value {
+            return SetIsDisjoint(setPtr, args.at(0));
           }
         );
     }
