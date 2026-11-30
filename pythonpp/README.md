@@ -71,7 +71,7 @@ Output:
 - `for ... in range(...)` and `for ... in` over lists, tuples, dicts, sets, and strings
 - `break`, `continue`, and `pass`
 - list, tuple, dict, and set literals
-- indexing, item assignment, and slices
+- indexing, item assignment, slices, and slice assignment
 - `len`, `in`, `tuple(...)`, `list(...)`, `set(...)`, `dict(...)`, `range(...)` as a value, list `.append(...)`, and set `.add(...)`
 - common builtins: `abs`, `all`, `any`, `bool`, `int`, `float`, `str`, `repr`, `enumerate`, `zip`, `map`, `filter`, `sum`, `min`, `max`, `sorted`, `reversed`, `round`, `chr`, `ord`, `hex`, `bin`, `pow`, `divmod`, `getattr`, `setattr`, `hasattr`, `callable`, `type`, `isinstance`, `iter`
 - list, set, and dict comprehensions with one `for` clause and an optional `if`
@@ -224,7 +224,7 @@ need new control-flow semantics can add an IR node and a codegen rule.
 
 This is a proof of the pipeline, not a Python implementation yet.
 
-- no slice assignment or set algebra such as union and intersection
+- no set algebra such as union and intersection
 - no `yield from`, generator `send`, or lazy generator expressions
 - bare `return` is not supported; return a value or omit it
 - no class attributes, properties, or special methods beyond `__init__`

@@ -175,7 +175,7 @@ The current slice covers arithmetic including `**`, bitwise operators,
 comparisons including `is`/`is not`/`in`/`not in`, augmented assignment,
 `if`/`elif`/`else`, `while`, `for ... in range(...)`, general `for` iteration
 over lists, tuples, dicts, sets, and strings, list/tuple/dict/set literals,
-indexing, slices, list/set/dict comprehensions, eager generator expressions,
+indexing, slices, slice assignment, list/set/dict comprehensions, eager generator expressions,
 generator functions with `yield`, functions, nested functions and closures,
 `global`/`nonlocal`, classes with single and multiple inheritance and
 `super()`, methods and attributes, a built-in exception hierarchy with custom

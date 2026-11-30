@@ -1365,6 +1365,61 @@ inline Value len(const Value & value) {
   return static_cast<std::int64_t>(length(value));
 }
 
+struct SliceBounds {
+  std::int64_t length = 0;
+  std::int64_t step = 1;
+  std::int64_t start = 0;
+  std::int64_t stop = 0;
+};
+
+inline SliceBounds ResolveSliceBounds(
+  std::int64_t length,
+  const Value & startValue,
+  const Value & stopValue,
+  const Value & stepValue
+) {
+  SliceBounds bounds;
+  bounds.length = length;
+  if (!std::holds_alternative<NoneType>(stepValue)) {
+    bounds.step = as_int(stepValue);
+    if (bounds.step == 0) {
+      throw PyError("ValueError", "slice step cannot be zero");
+    }
+  }
+
+  const auto resolve = [&](const Value & value, std::int64_t fallback) {
+    if (std::holds_alternative<NoneType>(value)) {
+      return fallback;
+    }
+    auto index = as_int(value);
+    if (index < 0) {
+      index += length;
+    }
+    if (bounds.step > 0) {
+      return std::clamp(index, std::int64_t(0), length);
+    }
+    return std::clamp(index, std::int64_t(-1), length - 1);
+  };
+
+  bounds.start = resolve(startValue, bounds.step > 0? 0: length - 1);
+  bounds.stop = resolve(stopValue, bounds.step > 0? length: -1);
+  return bounds;
+}
+
+inline std::vector<std::int64_t> SliceIndices(const SliceBounds & bounds) {
+  std::vector<std::int64_t> indices;
+  if (bounds.step > 0) {
+    for (auto index = bounds.start; index < bounds.stop; index += bounds.step) {
+      indices.push_back(index);
+    }
+  } else {
+    for (auto index = bounds.start; index > bounds.stop; index += bounds.step) {
+      indices.push_back(index);
+    }
+  }
+  return indices;
+}
+
 inline Value slice(const Value & object, const Value & startValue, const Value & stopValue, const Value & stepValue) {
   std::int64_t length = 0;
   bool isString = false;
@@ -1379,41 +1434,8 @@ inline Value slice(const Value & object, const Value & startValue, const Value &
     throw PyError("TypeError", "object is not sliceable");
   }
 
-  std::int64_t step = 1;
-  if (!std::holds_alternative<NoneType>(stepValue)) {
-    step = as_int(stepValue);
-    if (step == 0) {
-      throw PyError("ValueError", "slice step cannot be zero");
-    }
-  }
-
-  const auto resolve = [&](const Value & value, std::int64_t fallback) {
-    if (std::holds_alternative<NoneType>(value)) {
-      return fallback;
-    }
-    auto index = as_int(value);
-    if (index < 0) {
-      index += length;
-    }
-    if (step > 0) {
-      return std::clamp(index, std::int64_t(0), length);
-    }
-    return std::clamp(index, std::int64_t(-1), length - 1);
-  };
-
-  const auto start = resolve(startValue, step > 0? 0: length - 1);
-  const auto stop = resolve(stopValue, step > 0? length: -1);
-
-  std::vector<std::int64_t> indices;
-  if (step > 0) {
-    for (auto index = start; index < stop; index += step) {
-      indices.push_back(index);
-    }
-  } else {
-    for (auto index = start; index > stop; index += step) {
-      indices.push_back(index);
-    }
-  }
+  const auto bounds = ResolveSliceBounds(length, startValue, stopValue, stepValue);
+  const auto indices = SliceIndices(bounds);
 
   if (isString) {
     const auto & text = std::get<std::string>(object);
@@ -1586,6 +1608,37 @@ inline std::vector<Value> iter(const Value & value) {
     return result;
   }
   throw PyError("TypeError", "object is not iterable");
+}
+
+inline void setslice(
+  const Value & object,
+  const Value & startValue,
+  const Value & stopValue,
+  const Value & stepValue,
+  const Value & value
+) {
+  const auto list = std::get_if<ListPtr>(&object);
+  if (list == nullptr) {
+    throw PyError("TypeError", "object does not support slice assignment");
+  }
+  auto replacement = iter(value);
+  const auto bounds = ResolveSliceBounds(static_cast<std::int64_t>((*list)->items.size()), startValue, stopValue, stepValue);
+  if (bounds.step == 1) {
+    auto & items =(*list)->items;
+    const auto stop = std::max(bounds.start, bounds.stop);
+    items.erase(items.begin() + bounds.start, items.begin() + stop);
+    items.insert(items.begin() + bounds.start, replacement.begin(), replacement.end());
+    return;
+  }
+  const auto indices = SliceIndices(bounds);
+  if (indices.size() != replacement.size()) {
+    const std::string message = "attempt to assign sequence of size " + std::to_string(replacement.size())
+      + " to extended slice of size " + std::to_string(indices.size());
+    throw PyError("ValueError", message);
+  }
+  for (std::size_t i = 0; i < indices.size(); ++i) {
+    (*list)->items[static_cast<std::size_t>(indices[i])] = replacement[i];
+  }
 }
 
 inline void append(const Value & value, const Value & item) {

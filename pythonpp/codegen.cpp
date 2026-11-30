@@ -436,6 +436,14 @@ void EmitStmt(const StmtPtr & stmt, std::ostream & out, const std::string & inde
       ) << ");\n";
       return;
     }
+    if (const auto slice = std::dynamic_pointer_cast<Slice>(assign->target)) {
+      const std::string start = slice->start? EmitExpr(slice->start, frame): "py::None()";
+      const std::string stop = slice->stop? EmitExpr(slice->stop, frame): "py::None()";
+      const std::string step = slice->step? EmitExpr(slice->step, frame): "py::None()";
+      out << indent << "py::setslice(" << EmitExpr(slice->object, frame) << ", " << start << ", " << stop << ", " << step
+        << ", " << EmitExpr(assign->value, frame) << ");\n";
+      return;
+    }
     if (const auto attribute = std::dynamic_pointer_cast<Attribute>(assign->target)) {
       out << indent << "py::setattr(" << EmitExpr(attribute->object, frame) << ", \"" << attribute->name << "\", " << EmitExpr(
         assign->value,
@@ -502,6 +510,16 @@ void EmitStmt(const StmtPtr & stmt, std::ostream & out, const std::string & inde
         << "), "
         << value
         << "));\n";
+      return;
+    }
+    if (const auto slice = std::dynamic_pointer_cast<Slice>(augAssign->target)) {
+      const std::string start = slice->start? EmitExpr(slice->start, frame): "py::None()";
+      const std::string stop = slice->stop? EmitExpr(slice->stop, frame): "py::None()";
+      const std::string step = slice->step? EmitExpr(slice->step, frame): "py::None()";
+      out << indent << "([&]() { py::Value __target = " << EmitExpr(slice->object, frame) << "; py::Value __start = " << start
+        << "; py::Value __stop = " << stop << "; py::Value __step = " << step
+        << "; py::setslice(__target, __start, __stop, __step, " << function << "(py::slice(__target, __start, __stop, __step), "
+        << value << ")); }());\n";
       return;
     }
     throw std::runtime_error("pythonpp: unsupported augmented assignment target in IR");
