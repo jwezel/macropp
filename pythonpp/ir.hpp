@@ -279,6 +279,12 @@ struct Yield : Stmt {
   ExprPtr value;
 };
 
+struct YieldFrom : Stmt {
+  explicit YieldFrom(ExprPtr value): value(std::move(value)) {}
+
+  ExprPtr value;
+};
+
 struct Try : Stmt {
   struct Handler {
     std::string type;
@@ -488,6 +494,10 @@ inline StmtPtr raiseStmt(ExprPtr value, ExprPtr cause = nullptr) {
 
 inline StmtPtr yieldStmt(ExprPtr value) {
   return std::make_shared<Yield>(std::move(value));
+}
+
+inline StmtPtr yieldFrom(ExprPtr value) {
+  return std::make_shared<YieldFrom>(std::move(value));
 }
 
 inline std::shared_ptr<Try> tryStmt() {

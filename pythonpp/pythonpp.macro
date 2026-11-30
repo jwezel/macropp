@@ -108,6 +108,7 @@
 #@from_dot3_as [stmt 0] "from" :a:ident "." :b:ident "." :c:ident "import" :name:ident "as" :local:ident => __block.add(py\:\:ir\:\:fromImportStmt(":a.:b.:c", { { ":name", ":local" } }));
 
 #@yield [stmt 0] "yield" :e:expr => __block.add(py\:\:ir\:\:yieldStmt(:e|ir));
+#@yield_from [stmt 0] "yield" "from" :e:expr => __block.add(py\:\:ir\:\:yieldFrom(:e|ir));
 #@raise [stmt 0] "raise" :e:expr? ("from" :cause:expr)? => __block.add(py\:\:ir\:\:raiseStmt({% if :e %}:e|ir{% else %}nullptr{% endif %}, {% if :cause %}:cause|ir{% else %}nullptr{% endif %}));
 
 

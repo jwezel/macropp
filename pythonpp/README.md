@@ -76,7 +76,7 @@ Output:
 - set algebra with `|`, `&`, `-`, and `^`, plus `union`, `intersection`, `difference`, `symmetric_difference`, their `*_update` forms, `copy`, `discard`, `remove`, `pop`, `clear`, `issubset`, `issuperset`, and `isdisjoint`
 - common builtins: `abs`, `all`, `any`, `bool`, `int`, `float`, `str`, `repr`, `enumerate`, `zip`, `map`, `filter`, `sum`, `min`, `max`, `sorted`, `reversed`, `round`, `chr`, `ord`, `hex`, `bin`, `pow`, `divmod`, `getattr`, `setattr`, `hasattr`, `callable`, `type`, `isinstance`, `iter`
 - list, set, and dict comprehensions with one `for` clause and an optional `if`
-- generator functions with `yield`
+- generator functions with `yield` and statement-form `yield from`
 - lazy `next(generator)` with optional default
 - generator iteration and `StopIteration`
 - generator expressions, currently evaluated eagerly
@@ -226,7 +226,7 @@ need new control-flow semantics can add an IR node and a codegen rule.
 This is a proof of the pipeline, not a Python implementation yet.
 
 - no dict algebra such as merging with `|`
-- no `yield from`, generator `send`, or lazy generator expressions
+- no generator `send` or lazy generator expressions; `yield from` is statement-only and does not expose the delegated return value
 - bare `return` is not supported; return a value or omit it
 - no class attributes, properties, or special methods beyond `__init__`
 - exception chaining exposes `__cause__`, `__context__`, and `__suppress_context__`; traceback formatting is not implemented

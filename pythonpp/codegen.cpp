@@ -33,7 +33,7 @@ bool CurrentGenerator = false;
 bool ContainsYield(const Block & block);
 
 bool ContainsYield(const StmtPtr & stmt) {
-  if (std::dynamic_pointer_cast<Yield>(stmt)) {
+  if (std::dynamic_pointer_cast<Yield>(stmt) || std::dynamic_pointer_cast<YieldFrom>(stmt)) {
     return true;
   }
   if (const auto ifStmt = std::dynamic_pointer_cast<If>(stmt)) {
@@ -537,6 +537,15 @@ void EmitStmt(const StmtPtr & stmt, std::ostream & out, const std::string & inde
       throw std::runtime_error("pythonpp: yield outside a generator function");
     }
     out << indent << "co_yield " << EmitExpr(yieldStmt->value, frame) << ";\n";
+    return;
+  }
+  if (const auto yieldFrom = std::dynamic_pointer_cast<YieldFrom>(stmt)) {
+    if (!CurrentGenerator) {
+      throw std::runtime_error("pythonpp: yield from outside a generator function");
+    }
+    out << indent << "for (py::Value __item : py::iter(" << EmitExpr(yieldFrom->value, frame) << ")) {\n";
+    out << indent << "  co_yield __item;\n";
+    out << indent << "}\n";
     return;
   }
   if (const auto expr = std::dynamic_pointer_cast<ExprStmt>(stmt)) {
