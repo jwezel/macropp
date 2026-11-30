@@ -17,7 +17,8 @@ std::string RenderNode(
   int depth,
   const LocalBindings & locals,
   const ExpandCallback & expand,
-  bool autoExpand
+  bool autoExpand,
+  const FilterRegistry * filters
 );
 
 std::string TrimText(const std::string & text) {
@@ -105,7 +106,8 @@ std::string ApplyFilter(
   int depth,
   const LocalBindings & locals,
   const ExpandCallback & expand,
-  bool autoExpand
+  bool autoExpand,
+  const FilterRegistry * filters
 ) {
   if (filter.name == "paren") {
     if (node && node->kind == Node::Kind::rule && node->precedence < levels.atomBp()) {
@@ -127,7 +129,7 @@ std::string ApplyFilter(
         if (i > 0) {
           result += separator;
         }
-        result += RenderNode(node->children[i], std::string(), levels, depth + 1, locals, expand, autoExpand);
+        result += RenderNode(node->children[i], std::string(), levels, depth + 1, locals, expand, autoExpand, filters);
       }
       return result;
     }
@@ -138,6 +140,12 @@ std::string ApplyFilter(
       return expand(node, depth + 1);
     }
     return text;
+  }
+  if (filters != nullptr) {
+    if (const FilterCallback * callback = filters->find(filter.name)) {
+      const FilterContext context{node, text, levels, depth, expand, autoExpand};
+      return (*callback)(context, filter.argument);
+    }
   }
   throw MacroError("unknown template filter '" + filter.name + "'");
 }
@@ -150,7 +158,8 @@ std::string RenderParts(
   int depth,
   const LocalBindings & locals,
   const ExpandCallback & expand,
-  bool autoExpand
+  bool autoExpand,
+  const FilterRegistry * filters
 ) {
   std::string result;
   for (const auto & part : parts) {
@@ -164,10 +173,10 @@ std::string RenderParts(
       if (autoExpand && value && value->kind == Node::Kind::group && expand) {
         text = expand(value, depth + 1);
       } else {
-        text = RenderNode(value, source, levels, depth + 1, locals, expand, autoExpand);
+        text = RenderNode(value, source, levels, depth + 1, locals, expand, autoExpand, filters);
       }
       for (const auto & filter : part.filters) {
-        text = ApplyFilter(filter, text, value, levels, depth, locals, expand, autoExpand);
+        text = ApplyFilter(filter, text, value, levels, depth, locals, expand, autoExpand, filters);
       }
       result += text;
       continue;
@@ -180,10 +189,10 @@ std::string RenderParts(
       }
       if (truthy) {
         if (part.thenTemplate) {
-          result += RenderParts(part.thenTemplate->parts, node, source, levels, depth, locals, expand, autoExpand);
+          result += RenderParts(part.thenTemplate->parts, node, source, levels, depth, locals, expand, autoExpand, filters);
         }
       } else if (part.elseTemplate) {
-        result += RenderParts(part.elseTemplate->parts, node, source, levels, depth, locals, expand, autoExpand);
+        result += RenderParts(part.elseTemplate->parts, node, source, levels, depth, locals, expand, autoExpand, filters);
       }
       continue;
     }
@@ -206,7 +215,7 @@ std::string RenderParts(
           loopLocals[*part.indexName] = MakeIndexNode(index, levels);
         }
         if (part.bodyTemplate) {
-          result += RenderParts(part.bodyTemplate->parts, node, source, levels, depth, loopLocals, expand, autoExpand);
+          result += RenderParts(part.bodyTemplate->parts, node, source, levels, depth, loopLocals, expand, autoExpand, filters);
         }
       }
     }
@@ -221,7 +230,8 @@ std::string RenderNode(
   int depth,
   const LocalBindings & locals,
   const ExpandCallback & expand,
-  bool autoExpand
+  bool autoExpand,
+  const FilterRegistry * filters
 ) {
   if (!node) {
     return std::string();
@@ -239,7 +249,7 @@ std::string RenderNode(
       return *node->raw;
     }
     return
-      node->openToken.text + RenderNode(node->inner, source, levels, depth + 1, locals, expand, autoExpand)
+      node->openToken.text + RenderNode(node->inner, source, levels, depth + 1, locals, expand, autoExpand, filters)
         + node->closeToken.text;
 
     case Node::Kind::list: {
@@ -248,13 +258,13 @@ std::string RenderNode(
         if (i > 0) {
           result += node->separator;
         }
-        result += RenderNode(node->children[i], source, levels, depth + 1, locals, expand, autoExpand);
+        result += RenderNode(node->children[i], source, levels, depth + 1, locals, expand, autoExpand, filters);
       }
       return result;
     }
 
     case Node::Kind::rule:
-    return RenderParts(node->rule->templ.parts, node, source, levels, depth, locals, expand, autoExpand);
+    return RenderParts(node->rule->templ.parts, node, source, levels, depth, locals, expand, autoExpand, filters);
   }
   return std::string();
 }
@@ -266,8 +276,22 @@ std::string Render(
   const LevelTable & levels,
   int depth,
   const ExpandCallback & expand,
-  bool autoExpand
+  bool autoExpand,
+  const FilterRegistry * filters
 ) {
-  return RenderNode(node, source, levels, depth, {}, expand, autoExpand);
+  return RenderNode(node, source, levels, depth, {}, expand, autoExpand, filters);
+}
+
+void FilterRegistry::add(std::string name, FilterCallback callback) {
+  filters_[std::move(name)] = std::move(callback);
+}
+
+const FilterCallback * FilterRegistry::find(const std::string & name) const {
+  const auto found = filters_.find(name);
+  return found == filters_.end()? nullptr: &found->second;
+}
+
+bool FilterRegistry::contains(const std::string & name) const {
+  return filters_.find(name) != filters_.end();
 }
 } // namespace macropp

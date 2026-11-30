@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 1 ]]; then
+  echo "usage: pythonpp <input.py>" >&2
+  exit 2
+fi
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+INPUT="$1"
+BUILD="$ROOT/builddir/pythonpp"
+CXX="${CXX:-c++}"
+FRONTEND="${PYTHONPP_DRIVER:-$ROOT/builddir/pythonpp_driver}"
+
+if [[ ! -x "$FRONTEND" ]]; then
+  echo "pythonpp: front end not found at $FRONTEND" >&2
+  echo "pythonpp: build it first with: meson compile -C builddir" >&2
+  exit 1
+fi
+
+mkdir -p "$BUILD"
+
+"$FRONTEND" "$ROOT/pythonpp/pythonpp.macro" "$INPUT" "$BUILD/emitter.cpp"
+"$CXX" -std=c++23 -I"$ROOT" "$BUILD/emitter.cpp" "$ROOT/pythonpp/codegen.cpp" -o "$BUILD/emitter"
+"$BUILD/emitter" > "$BUILD/program.cpp"
+"$CXX" -std=c++23 -I"$ROOT" "$BUILD/program.cpp" -o "$BUILD/program"
+"$BUILD/program"

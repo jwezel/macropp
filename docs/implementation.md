@@ -25,6 +25,11 @@ line, see the [user manual](user-manual.md).
 - Template tags: `{% if %}`, `{% else %}`, `{% for %}`, `zip(...)`.
 - Recursive `:block` expansion with `|expand`, `--expand-blocks`,
   `--expand-depth`, and `--expand-fixpoint`.
+- A registered-filter callback API for embedding programs. The `macropp` CLI
+  registers only the built-in filters; hosts can add their own.
+- A staged Python-to-C++ compiler experiment under `pythonpp/`, using macropp
+  as its syntax front end and a C++ emitter for scope and declaration
+  analysis.
 - Indentation-aware `:block` suites via `python_indent` or YAML `indent: true`.
 - Block-level `profile=` switching and `files=` rule filtering.
 - Position-aware JIT activation; macro invocations can span directives, blocks,
@@ -160,6 +165,40 @@ Global switches:
 ./builddir/macropp --expand-blocks --expand-depth 50 input.cpp
 ./builddir/macropp --expand-blocks --expand-fixpoint input.cpp
 ```
+
+## Python++
+
+`pythonpp/` is a small staged Python-to-C++ experiment. macropp translates
+Python syntax into an IR-builder program; `pythonpp/codegen.cpp` collects
+scopes and emits final C++; `pythonpp/runtime.hpp` provides Python values.
+The current slice covers arithmetic including `**`, bitwise operators,
+comparisons including `is`/`is not`/`in`/`not in`, augmented assignment,
+`if`/`elif`/`else`, `while`, `for ... in range(...)`, general `for` iteration
+over lists, tuples, dicts, sets, and strings, list/tuple/dict/set literals,
+indexing, slices, list/set/dict comprehensions, eager generator expressions,
+generator functions with `yield`, functions, nested functions and closures,
+`global`/`nonlocal`, classes with single and multiple inheritance and
+`super()`, methods and attributes, a built-in exception hierarchy with custom
+exception classes, bare `except:`, `raise ... from ...`, implicit
+`__context__`/`__suppress_context__`, imports of the built-in
+`math`/`sys`/`random`/`time`/`string`/`os` modules, user modules, and packages
+with dotted imports, a broad builtin set, and `print`. Functions and methods
+execute with runtime `py::Frame` scopes, so returned closures keep their captured
+scope alive.
+The Python++ front-end driver registers an `ir` filter that wraps bare
+identifiers, numbers, and strings as IR nodes, so the macro layer does not need
+a separate parser. The filter lives in `pythonpp/filter.cpp`; macropp core
+stays language-agnostic.
+
+Build and run the smoke test with:
+
+```bash
+meson compile -C builddir
+./pythonpp/pythonpp pythonpp/test.py
+```
+
+See [`pythonpp/README.md`](../pythonpp/README.md) for the supported slice and
+its limitations.
 
 ## Known limitations
 

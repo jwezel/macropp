@@ -6,6 +6,7 @@
 #include <sstream>
 #include <unordered_set>
 #include "macropp/Lexer.hpp"
+#include "macropp/Template.hpp"
 
 namespace macropp {
 namespace {
@@ -1172,7 +1173,8 @@ void ValidateTemplateParts(
   const Template & templ,
   const std::unordered_set<std::string> & names,
   const std::unordered_set<std::string> & locals,
-  int line
+  int line,
+  const FilterRegistry * filters
 ) {
   for (const auto & part : templ.parts) {
     if (part.kind == TemplatePart::Kind::text) {
@@ -1183,7 +1185,7 @@ void ValidateTemplateParts(
         throw MacroError("template references unknown capture '" + part.name + "'", line);
       }
       for (const auto & filter : part.filters) {
-        if (kFilters.count(filter.name) == 0) {
+        if (kFilters.count(filter.name) == 0 &&(filters == nullptr || !filters->contains(filter.name))) {
           throw MacroError("unknown template filter '" + filter.name + "'", line);
         }
         if (filter.name == "join" && !filter.argument.has_value()) {
@@ -1200,10 +1202,10 @@ void ValidateTemplateParts(
         throw MacroError("template condition references unknown capture '" + part.name + "'", line);
       }
       if (part.thenTemplate) {
-        ValidateTemplateParts(*part.thenTemplate, names, locals, line);
+        ValidateTemplateParts(*part.thenTemplate, names, locals, line, filters);
       }
       if (part.elseTemplate) {
-        ValidateTemplateParts(*part.elseTemplate, names, locals, line);
+        ValidateTemplateParts(*part.elseTemplate, names, locals, line, filters);
       }
       continue;
     }
@@ -1219,14 +1221,19 @@ void ValidateTemplateParts(
         loopLocals.insert(*part.indexName);
       }
       if (part.bodyTemplate) {
-        ValidateTemplateParts(*part.bodyTemplate, names, loopLocals, line);
+        ValidateTemplateParts(*part.bodyTemplate, names, loopLocals, line, filters);
       }
     }
   }
 }
 
-void ValidateTemplate(const Template & templ, const std::unordered_set<std::string> & names, int line) {
-  ValidateTemplateParts(templ, names, {}, line);
+void ValidateTemplate(
+  const Template & templ,
+  const std::unordered_set<std::string> & names,
+  int line,
+  const FilterRegistry * filters
+) {
+  ValidateTemplateParts(templ, names, {}, line, filters);
 }
 } // namespace
 
@@ -1238,7 +1245,8 @@ std::vector<
   const LevelTable & levels,
   int order,
   const std::string & file,
-  int line
+  int line,
+  const FilterRegistry * filters
 ) {
   (void) scope;
   const Definition definition = ParseDefinition(content, line, file);
@@ -1255,7 +1263,7 @@ std::vector<
     names.insert(captureNames.begin(), captureNames.end());
     variants.push_back(std::move(rule));
   }
-  ValidateTemplate(templ, names, line);
+  ValidateTemplate(templ, names, line, filters);
   return variants;
 }
 
@@ -1267,9 +1275,10 @@ std::shared_ptr<
   const LevelTable & levels,
   int order,
   const std::string & file,
-  int line
+  int line,
+  const FilterRegistry * filters
 ) {
-  auto variants = CompileRules(content, scope, levels, order, file, line);
+  auto variants = CompileRules(content, scope, levels, order, file, line, filters);
   if (variants.size() != 1) {
     throw MacroError("pattern expands to multiple macro variants; use CompileRules", line);
   }

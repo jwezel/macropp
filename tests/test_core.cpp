@@ -1,7 +1,9 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest/doctest.h>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <variant>
 #include "macropp/Config.hpp"
@@ -441,4 +443,26 @@ TEST_CASE("files filter") {
   session.process(definitions, "defs.macro");
   CHECK_CONTAINS(session.process("1 + 2\n", "sample.cpp"), "add(1, 2)");
   CHECK(session.process("1 + 2\n", "sample.py").find("add(1, 2)") == std::string::npos);
+}
+
+TEST_CASE("registered filter callback") {
+  macropp::Session session(macropp::CLikeProfile());
+  session.registerFilter(
+    "upper",
+    [](const macropp::FilterContext & context, const std::optional<std::string> &) {
+      std::string text = context.text;
+      for (auto & ch : text) {
+        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+      }
+      return text;
+    }
+  );
+  const std::string source = "//@wrap [prefix] \"wrap\" :x:expr => W(:x|upper)\n"
+                             "wrap name\n"
+                             "wrap 42\n"
+                             "wrap \"text\"\n";
+  const auto output = session.process(source);
+  CHECK_CONTAINS(output, "W(NAME)");
+  CHECK_CONTAINS(output, "W(42)");
+  CHECK_CONTAINS(output, "W(\"TEXT\")");
 }

@@ -3,3 +3,4 @@ builddir/
 dist/
 CMakeUserPresets.json
 compile_commands.json
+__NEXT__.md

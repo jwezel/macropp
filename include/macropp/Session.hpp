@@ -8,6 +8,7 @@
 #include "macropp/Lexer.hpp"
 #include "macropp/Model.hpp"
 #include "macropp/Patterns.hpp"
+#include "macropp/Template.hpp"
 
 namespace macropp {
 class Session {
@@ -24,6 +25,10 @@ class Session {
 
   std::string process(const std::string & source, const std::string & path = "");
   void loadMacroFile(const std::string & path);
+  void registerFilter(std::string name, FilterCallback callback);
+  const FilterRegistry & filters() const {
+    return filters_;
+  }
 
   const LevelTable & levels() const {
     return levels_;
@@ -85,6 +90,7 @@ class Session {
   int expandDepth_;
   bool expandFixpoint_;
   std::unordered_map<std::string, LexerProfile> profiles_;
+  FilterRegistry filters_;
   std::vector<LexerProfile> profileStack_;
   std::vector<IndentState> indentStack_;
   std::string currentPath_;

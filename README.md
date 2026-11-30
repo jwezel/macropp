@@ -239,6 +239,14 @@ combined with `-m/--macros`. See `config.example.yaml` and the
 Recursive block expansion is controlled by `|expand`, `--expand-blocks`,
 `--expand-depth`, and `--expand-fixpoint`.
 
+### Python++
+
+The repository also contains a small staged Python-to-C++ experiment called
+Python++ under [`pythonpp/`](pythonpp). It uses macropp as its front end and
+compiles Python syntax into an emitter that writes final C++ backed by a Python
+value runtime. See [`pythonpp/README.md`](pythonpp/README.md) for the current
+slice and its limitations.
+
 ## Known issues and limitations
 
 macropp is a prototype, not a complete parser for every language.

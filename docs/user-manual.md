@@ -1581,6 +1581,12 @@ Details:
   It takes no argument. It is equivalent to the block expansion described in
   [Part 8](#8-blocks-and-recursive-expansion).
 
+Embedding programs can register additional filters by name. A registered
+filter receives the captured value and its rendered text, so it can inspect
+the value and return replacement text. The `macropp` command-line program only
+registers the built-in filters above; a host application decides which extra
+filters are available.
+
 A filter chain is applied in writing order:
 
 ```text

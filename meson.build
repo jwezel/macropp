@@ -29,13 +29,22 @@ macropp_lib = static_library(
   dependencies: [clipp_dep, glaze_dep],
 )
 
-executable(
+macropp_exe = executable(
   'macropp',
   'src/main.cpp',
   link_with: macropp_lib,
   include_directories: inc,
   dependencies: [clipp_dep, glaze_dep],
   install: true,
+)
+
+pythonpp_driver_exe = executable(
+  'pythonpp_driver',
+  'pythonpp/driver.cpp',
+  'pythonpp/filter.cpp',
+  link_with: macropp_lib,
+  include_directories: [inc, include_directories('.')],
+  dependencies: [clipp_dep, glaze_dep],
 )
 
 test_exe = executable(
@@ -47,3 +56,15 @@ test_exe = executable(
 )
 
 test('core', test_exe)
+
+pythonpp_cli = find_program('pythonpp/pythonpp')
+pythonpp_tests = find_program('pythonpp/run_tests.sh')
+pythonpp_env = environment()
+pythonpp_env.set('PYTHONPP_DRIVER', pythonpp_driver_exe.full_path())
+test(
+  'pythonpp',
+  pythonpp_tests,
+  env: pythonpp_env,
+  depends: [macropp_exe, pythonpp_driver_exe],
+  timeout: 300,
+)

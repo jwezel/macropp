@@ -1,0 +1,10 @@
+import math
+print(math.factorial(5))
+print(math.gcd(12, 18))
+print(math.log10(100))
+print(math.log2(8))
+print(math.hypot(3, 4))
+print(math.trunc(3.9))
+print(math.isinf(math.inf))
+print(math.isnan(math.nan))
+print(math.isfinite(3.0))

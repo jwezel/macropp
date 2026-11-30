@@ -403,7 +403,7 @@ std::string Session::rewriteTokens(
       throw MacroError("recursive block expansion exceeded the maximum depth");
     }
     if (!node || node->kind != Node::Kind::group) {
-      return Render(node, text, levels_, 0, expand, false);
+      return Render(node, text, levels_, 0, expand, false, &filters_);
     }
 
     std::size_t innerStart = 0;
@@ -426,7 +426,7 @@ std::string Session::rewriteTokens(
       innerStart = node->openToken.span.end;
       innerEnd = node->closeToken.span.start;
     } else {
-      return Render(node, text, levels_, 0, expand, false);
+      return Render(node, text, levels_, 0, expand, false, &filters_);
     }
     if (innerEnd < innerStart) {
       innerEnd = innerStart;
@@ -470,7 +470,11 @@ std::string Session::rewriteTokens(
     if (!macroNodes.empty()) {
       for (const auto & macroNode : macroNodes) {
         replacements.push_back(
-          Replacement{macroNode->span.start, macroNode->span.end, Render(macroNode, text, levels_, 0, expand, expandBlocks_)}
+          Replacement{
+            macroNode->span.start,
+            macroNode->span.end,
+            Render(macroNode, text, levels_, 0, expand, expandBlocks_, &filters_)
+          }
         );
       }
       pos = parser.position();
@@ -552,7 +556,7 @@ void Session::processRegion(const std::vector<Piece> & region, const std::string
 
       case DirectivePiece::Kind::rule: {
         try {
-          auto rules = CompileRules(directive.content, *currentScope(), levels_, order_, path, directive.line);
+          auto rules = CompileRules(directive.content, *currentScope(), levels_, order_, path, directive.line, &filters_);
           for (auto & rule : rules) {
             if (stack_.back().metadata.count("files") != 0) {
               rule->files = stack_.back().metadata.at("files");
@@ -684,6 +688,10 @@ std::string Session::process(const std::string & source, const std::string & pat
   return output;
 }
 
+void Session::registerFilter(std::string name, FilterCallback callback) {
+  filters_.add(std::move(name), std::move(callback));
+}
+
 void Session::loadMacroFile(const std::string & path) {
   std::ifstream stream(path);
   if (!stream) {
@@ -758,7 +766,7 @@ void Session::loadDefinitions(const std::string & text, const std::string & path
     }
 
     try {
-      auto rules = CompileRules(line, *currentScope(), levels_, order_, path, lineNo);
+      auto rules = CompileRules(line, *currentScope(), levels_, order_, path, lineNo, &filters_);
       for (auto & rule : rules) {
         validateRuleTokens(*rule);
         rule->scopeDepth = static_cast<int>(stack_.size()) - 1;

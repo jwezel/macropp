@@ -7,6 +7,8 @@
 #include "macropp/Model.hpp"
 
 namespace macropp {
+class FilterRegistry;
+
 class LevelTable {
   public:
   LevelTable();
@@ -38,7 +40,8 @@ std::vector<
   const LevelTable & levels,
   int order,
   const std::string & file,
-  int line
+  int line,
+  const FilterRegistry * filters = nullptr
 );
 
 std::shared_ptr<
@@ -49,6 +52,7 @@ std::shared_ptr<
   const LevelTable & levels,
   int order,
   const std::string & file,
-  int line
+  int line,
+  const FilterRegistry * filters = nullptr
 );
 } // namespace macropp

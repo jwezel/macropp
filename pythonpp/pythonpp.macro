@@ -1,0 +1,135 @@
+#@levels atom > postfix > power > unary > mul > add > shift > band > bxor > bor > cmp > not > and > or > assign
+
+#@add [infixl add] :a "+" :b:mul => py\:\:ir\:\:binary("+", :a|ir, :b|ir)
+#@sub [infixl add] :a "-" :b:mul => py\:\:ir\:\:binary("-", :a|ir, :b|ir)
+#@mul [infixl mul] :a "*" :b:unary => py\:\:ir\:\:binary("*", :a|ir, :b|ir)
+#@div [infixl mul] :a "/" :b:unary => py\:\:ir\:\:binary("/", :a|ir, :b|ir)
+#@floordiv [infixl mul] :a "//" :b:unary => py\:\:ir\:\:binary("//", :a|ir, :b|ir)
+#@mod [infixl mul] :a "%" :b:unary => py\:\:ir\:\:binary("%", :a|ir, :b|ir)
+#@pow [infixr power] :a:postfix "**" :b:unary => py\:\:ir\:\:binary("**", :a|ir, :b|ir)
+#@shl [infixl shift] :a:add "<<" :b:add => py\:\:ir\:\:binary("<<", :a|ir, :b|ir)
+#@shr [infixl shift] :a:add ">>" :b:add => py\:\:ir\:\:binary(">>", :a|ir, :b|ir)
+#@band [infixl band] :a:shift "&" :b:shift => py\:\:ir\:\:binary("&", :a|ir, :b|ir)
+#@bxor [infixl bxor] :a:band "^" :b:band => py\:\:ir\:\:binary("^", :a|ir, :b|ir)
+#@bor [infixl bor] :a:bxor "|" :b:bxor => py\:\:ir\:\:binary("|", :a|ir, :b|ir)
+
+#@eq [infixn cmp] :a:bor "==" :b:bor => py\:\:ir\:\:compare("==", :a|ir, :b|ir)
+#@ne [infixn cmp] :a:bor "!=" :b:bor => py\:\:ir\:\:compare("!=", :a|ir, :b|ir)
+#@lt [infixn cmp] :a:bor "<" :b:bor => py\:\:ir\:\:compare("<", :a|ir, :b|ir)
+#@le [infixn cmp] :a:bor "<=" :b:bor => py\:\:ir\:\:compare("<=", :a|ir, :b|ir)
+#@gt [infixn cmp] :a:bor ">" :b:bor => py\:\:ir\:\:compare(">", :a|ir, :b|ir)
+#@ge [infixn cmp] :a:bor ">=" :b:bor => py\:\:ir\:\:compare(">=", :a|ir, :b|ir)
+
+#@is [infixn cmp] :a:bor "is" :b:bor => py\:\:ir\:\:compare("is", :a|ir, :b|ir)
+#@isnot [infixn cmp] :a:bor "is" "not" :b:bor => py\:\:ir\:\:compare("is not", :a|ir, :b|ir)
+#@notin [infixl cmp] :a:bor "not" "in" :b:bor => py\:\:ir\:\:compare("not in", :a|ir, :b|ir)
+#@not [prefix not] "not" :x:not => py\:\:ir\:\:unary("not", :x|ir)
+#@neg [prefix unary] "-" :x:unary => py\:\:ir\:\:unary("-", :x|ir)
+#@invert [prefix unary] "~" :x:unary => py\:\:ir\:\:unary("~", :x|ir)
+#@and [infixr and] :a "and" :b:not => py\:\:ir\:\:and_(:a|ir, :b|ir)
+#@or [infixr or] :a "or" :b:and => py\:\:ir\:\:or_(:a|ir, :b|ir)
+
+#@true [prefix atom] "True" => py\:\:ir\:\:constant("True")
+#@false [prefix atom] "False" => py\:\:ir\:\:constant("False")
+#@none [prefix atom] "None" => py\:\:ir\:\:constant("None")
+
+#@call [infixl postfix] :f:postfix "(" :args:list ")" => py\:\:ir\:\:call(:f|ir, { {% for arg in :args %}:arg|ir,{% endfor %} })
+
+#@call_gen [infixl postfix] :f:postfix "(" :elt:expr "for" :v:ident "in" :iter:expr ")" => py\:\:ir\:\:call(:f|ir, { py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, nullptr) })
+#@call_gen_if [infixl postfix] :f:postfix "(" :elt:expr "for" :v:ident "in" :iter:expr "if" :cond:expr ")" => py\:\:ir\:\:call(:f|ir, { py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, :cond|ir) })
+
+#@subscript [infixl postfix] :a:postfix "[" :i:expr "]" => py\:\:ir\:\:subscript(:a|ir, :i|ir)
+
+#@slice2 [infixl postfix] :a:postfix "[" :start:expr? ":" :stop:expr? "]" => py\:\:ir\:\:slice(:a|ir, {% if :start %}:start|ir{% else %}nullptr{% endif %}, {% if :stop %}:stop|ir{% else %}nullptr{% endif %}, nullptr)
+
+#@slice3 [infixl postfix] :a:postfix "[" :start:expr? ":" :stop:expr? ":" :step:expr? "]" => py\:\:ir\:\:slice(:a|ir, {% if :start %}:start|ir{% else %}nullptr{% endif %}, {% if :stop %}:stop|ir{% else %}nullptr{% endif %}, {% if :step %}:step|ir{% else %}nullptr{% endif %})
+
+#@attr [infixl postfix] :a:postfix "." :m:ident => py\:\:ir\:\:attribute(:a|ir, ":m")
+
+#@method [infixl postfix] :a:postfix "." :m:ident "(" :args:list ")" => py\:\:ir\:\:method(:a|ir, ":m", { {% for arg in :args %}:arg|ir,{% endfor %} })
+
+#@list [prefix atom] "[" :items:list "]" => py\:\:ir\:\:listExpr({ {% for item in :items %}:item|ir,{% endfor %} })
+
+#@listcomp [prefix atom] "[" :elt:expr "for" :v:ident "in" :iter:expr "]" => py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, nullptr)
+#@listcomp_if [prefix atom] "[" :elt:expr "for" :v:ident "in" :iter:expr "if" :cond:expr "]" => py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, :cond|ir)
+
+#@genexpr [prefix atom] "(" :elt:expr "for" :v:ident "in" :iter:expr ")" => py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, nullptr)
+#@genexpr_if [prefix atom] "(" :elt:expr "for" :v:ident "in" :iter:expr "if" :cond:expr ")" => py\:\:ir\:\:listComp(:elt|ir, ":v", :iter|ir, :cond|ir)
+
+#@tuple_many [prefix atom] "(" :first:expr "," :rest:expr...(",") ")" => py\:\:ir\:\:tupleExpr({ :first|ir, {% for item in :rest %}:item|ir,{% endfor %} })
+#@tuple_empty [prefix atom] "(" ")" => py\:\:ir\:\:tupleExpr({ })
+
+#@dict [prefix atom] "{" (:k:expr ":" :v:expr)...(",") "}" => py\:\:ir\:\:dictExpr({ {% for key, val in zip(:k, :v) %}{:key|ir, :val|ir},{% endfor %} })
+
+#@dictcomp [prefix atom] "{" :key:expr ":" :val:expr "for" :v:ident "in" :iter:expr "}" => py\:\:ir\:\:dictComp(:key|ir, :val|ir, ":v", :iter|ir, nullptr)
+#@dictcomp_if [prefix atom] "{" :key:expr ":" :val:expr "for" :v:ident "in" :iter:expr "if" :cond:expr "}" => py\:\:ir\:\:dictComp(:key|ir, :val|ir, ":v", :iter|ir, :cond|ir)
+
+#@set_many [prefix atom] "{" :first:expr "," :rest:expr...(",") "}" => py\:\:ir\:\:setExpr({ :first|ir, {% for item in :rest %}:item|ir,{% endfor %} })
+#@set_one [prefix atom] "{" :only:expr "}" => py\:\:ir\:\:setExpr({ :only|ir })
+
+#@setcomp [prefix atom] "{" :elt:expr "for" :v:ident "in" :iter:expr "}" => py\:\:ir\:\:setComp(:elt|ir, ":v", :iter|ir, nullptr)
+#@setcomp_if [prefix atom] "{" :elt:expr "for" :v:ident "in" :iter:expr "if" :cond:expr "}" => py\:\:ir\:\:setComp(:elt|ir, ":v", :iter|ir, :cond|ir)
+
+#@in [infixl cmp] :a:bor "in" :b:bor => py\:\:ir\:\:compare("in", :a|ir, :b|ir)
+
+#@append [infixl postfix] :a:postfix "." "append" "(" :x:expr ")" => __block.add(py\:\:ir\:\:expr(py\:\:ir\:\:method(:a|ir, "append", { :x|ir })));
+
+#@super_init [stmt 0] "super" "(" ")" "." "__init__" "(" :args:list ")" => __block.add(py\:\:ir\:\:expr(py\:\:ir\:\:method(py\:\:ir\:\:call(py\:\:ir\:\:name("super"), { }), "__init__", { {% for arg in :args %}:arg|ir,{% endfor %} })));
+
+#@assign [infixr assign] :a "=" :b:expr => __block.add(py\:\:ir\:\:assign(:a|ir, :b|ir));
+#@iadd [infixr assign] :a "+=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "+", :b|ir));
+#@isub [infixr assign] :a "-=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "-", :b|ir));
+#@imul [infixr assign] :a "*=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "*", :b|ir));
+#@idiv [infixr assign] :a "/=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "/", :b|ir));
+#@ifloordiv [infixr assign] :a "//=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "//", :b|ir));
+#@imod [infixr assign] :a "%=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "%", :b|ir));
+#@ipow [infixr assign] :a "**=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "**", :b|ir));
+#@iand [infixr assign] :a "&=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "&", :b|ir));
+#@ior [infixr assign] :a "|=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "|", :b|ir));
+#@ixor [infixr assign] :a "^=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "^", :b|ir));
+#@ishl [infixr assign] :a "<<=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, "<<", :b|ir));
+#@ishr [infixr assign] :a ">>=" :b:expr => __block.add(py\:\:ir\:\:augAssign(:a|ir, ">>", :b|ir));
+
+#@return [stmt 0] "return" :e:expr => __block.add(py\:\:ir\:\:ret(:e|ir));
+
+#@import_one [stmt 0] "import" :module:ident => __block.add(py\:\:ir\:\:importStmt({ { ":module", ":module" } }));
+#@import_as [stmt 0] "import" :module:ident "as" :local:ident => __block.add(py\:\:ir\:\:importStmt({ { ":module", ":local" } }));
+#@import_many [stmt 0] "import" :first:ident "," :rest:ident...(",") => __block.add(py\:\:ir\:\:importStmt({ { ":first", ":first" }, {% for name in :rest %}{ ":name", ":name" },{% endfor %} }));
+#@import_dot [stmt 0] "import" :a:ident "." :b:ident => __block.add(py\:\:ir\:\:importStmt({ { ":a.:b", ":a" } }));
+#@import_dot_as [stmt 0] "import" :a:ident "." :b:ident "as" :local:ident => __block.add(py\:\:ir\:\:importStmt({ { ":a.:b", ":local" } }));
+#@import_dot3 [stmt 0] "import" :a:ident "." :b:ident "." :c:ident => __block.add(py\:\:ir\:\:importStmt({ { ":a.:b.:c", ":a" } }));
+#@import_dot3_as [stmt 0] "import" :a:ident "." :b:ident "." :c:ident "as" :local:ident => __block.add(py\:\:ir\:\:importStmt({ { ":a.:b.:c", ":local" } }));
+#@from_one [stmt 0] "from" :module:ident "import" :name:ident => __block.add(py\:\:ir\:\:fromImportStmt(":module", { { ":name", ":name" } }));
+#@from_as [stmt 0] "from" :module:ident "import" :name:ident "as" :local:ident => __block.add(py\:\:ir\:\:fromImportStmt(":module", { { ":name", ":local" } }));
+#@from_many [stmt 0] "from" :module:ident "import" :first:ident "," :rest:ident...(",") => __block.add(py\:\:ir\:\:fromImportStmt(":module", { { ":first", ":first" }, {% for name in :rest %}{ ":name", ":name" },{% endfor %} }));
+#@from_dot [stmt 0] "from" :a:ident "." :b:ident "import" :name:ident => __block.add(py\:\:ir\:\:fromImportStmt(":a.:b", { { ":name", ":name" } }));
+#@from_dot_as [stmt 0] "from" :a:ident "." :b:ident "import" :name:ident "as" :local:ident => __block.add(py\:\:ir\:\:fromImportStmt(":a.:b", { { ":name", ":local" } }));
+#@from_dot3 [stmt 0] "from" :a:ident "." :b:ident "." :c:ident "import" :name:ident => __block.add(py\:\:ir\:\:fromImportStmt(":a.:b.:c", { { ":name", ":name" } }));
+#@from_dot3_as [stmt 0] "from" :a:ident "." :b:ident "." :c:ident "import" :name:ident "as" :local:ident => __block.add(py\:\:ir\:\:fromImportStmt(":a.:b.:c", { { ":name", ":local" } }));
+
+#@yield [stmt 0] "yield" :e:expr => __block.add(py\:\:ir\:\:yieldStmt(:e|ir));
+#@raise [stmt 0] "raise" :e:expr? ("from" :cause:expr)? => __block.add(py\:\:ir\:\:raiseStmt({% if :e %}:e|ir{% else %}nullptr{% endif %}, {% if :cause %}:cause|ir{% else %}nullptr{% endif %}));
+
+
+
+#@try [prefix] ("try" ":" :body:block ("except" :et:ident "as" :en:ident ":" :eh:block)+ ("else" ":" :elseBody:block)? ("finally" ":" :finallyBody:block)?) | ("try" ":" :body:block ("except" :et:ident ":" :eh:block)+ ("else" ":" :elseBody:block)? ("finally" ":" :finallyBody:block)?) | ("try" ":" :body:block ("except" ":" :eh:block)+ ("else" ":" :elseBody:block)? ("finally" ":" :finallyBody:block)?) | ("try" ":" :body:block ("else" ":" :elseBody:block)? ("finally" ":" :finallyBody:block)?) => { auto __try_block = py\:\:ir\:\:tryStmt(); { py\:\:ir\:\:Block & __block = __try_block->body; :body|expand } {% if :en %}{% for et, en, eh in zip(:et, :en, :eh) %}{ auto & __handler = __try_block->addHandler(":et", ":en"); { py\:\:ir\:\:Block & __block = __handler.body; :eh|expand } }{% endfor %}{% else %}{% if :et %}{% for et, eh in zip(:et, :eh) %}{ auto & __handler = __try_block->addHandler(":et", ""); { py\:\:ir\:\:Block & __block = __handler.body; :eh|expand } }{% endfor %}{% else %}{% for eh in :eh %}{ auto & __handler = __try_block->addHandler("", ""); { py\:\:ir\:\:Block & __block = __handler.body; :eh|expand } }{% endfor %}{% endif %}{% endif %}{% if :elseBody %}{ py\:\:ir\:\:Block & __block = __try_block->elseBody; :elseBody|expand }{% endif %}{% if :finallyBody %}{ py\:\:ir\:\:Block & __block = __try_block->finallyBody; :finallyBody|expand }{% endif %}__block.add(__try_block); }
+#@print [stmt 0] "print" "(" :args:list ")" => __block.add(py\:\:ir\:\:expr(py\:\:ir\:\:call(py\:\:ir\:\:name("print"), { {% for arg in :args %}:arg|ir,{% endfor %} })));
+
+#@pass [stmt 0] "pass" => __block.add(py\:\:ir\:\:pass());
+#@global [stmt 0] "global" :names:list => __block.add(py\:\:ir\:\:globalStmt({ {% for name in :names %}":name",{% endfor %} }));
+#@nonlocal [stmt 0] "nonlocal" :names:list => __block.add(py\:\:ir\:\:nonlocalStmt({ {% for name in :names %}":name",{% endfor %} }));
+#@break [stmt 0] "break" => __block.add(py\:\:ir\:\:breakStmt());
+#@continue [stmt 0] "continue" => __block.add(py\:\:ir\:\:continueStmt());
+
+#@if [prefix] "if" :cond:expr ":" :body:block ("elif" :ec:expr ":" :eb:block)* ("else" ":" :elseBody:block)? => { auto __if = py\:\:ir\:\:ifStmt(); { py\:\:ir\:\:Block & __block = __if->addBranch(:cond|ir); :body|expand } {% for elifCond, elifBody in zip(:ec, :eb) %}{ py\:\:ir\:\:Block & __block = __if->addBranch(:elifCond|ir); :elifBody|expand }{% endfor %}{% if :elseBody %}{ py\:\:ir\:\:Block & __block = __if->addElse(); :elseBody|expand }{% endif %}__block.add(__if); }
+
+#@while [prefix] "while" :cond:expr ":" :body:block => { auto __loop = py\:\:ir\:\:whileStmt(:cond|ir); { py\:\:ir\:\:Block & __block = __loop->body; :body|expand } __block.add(__loop); }
+
+#@for3 [prefix] "for" :v:ident "in" "range" "(" :start:expr "," :stop:expr "," :step:expr ")" ":" :body:block => { auto __loop = py\:\:ir\:\:forRange(":v", :start|ir, :stop|ir, :step|ir); { py\:\:ir\:\:Block & __block = __loop->body; :body|expand } __block.add(__loop); }
+#@for2 [prefix] "for" :v:ident "in" "range" "(" :start:expr "," :stop:expr ")" ":" :body:block => { auto __loop = py\:\:ir\:\:forRange(":v", :start|ir, :stop|ir, py\:\:ir\:\:number("1")); { py\:\:ir\:\:Block & __block = __loop->body; :body|expand } __block.add(__loop); }
+#@for1 [prefix] "for" :v:ident "in" "range" "(" :stop:expr ")" ":" :body:block => { auto __loop = py\:\:ir\:\:forRange(":v", py\:\:ir\:\:number("0"), :stop|ir, py\:\:ir\:\:number("1")); { py\:\:ir\:\:Block & __block = __loop->body; :body|expand } __block.add(__loop); }
+#@forg [prefix] "for" :v:ident "in" :iter:expr ":" :body:block => { auto __loop = py\:\:ir\:\:forStmt(":v", :iter|ir); { py\:\:ir\:\:Block & __block = __loop->body; :body|expand } __block.add(__loop); }
+
+#@def [prefix] "def" :name:ident "(" :params:list ")" ":" :body:block => { auto __fn = py\:\:ir\:\:function(":name", { {% for param in :params %}":param",{% endfor %} }); { py\:\:ir\:\:Block & __block = __fn->body; :body|expand } __block.add(__fn); }
+
+#@class [prefix] "class" :name:ident ("(" :bases:list ")")? ":" :body:block => { auto __cls = py\:\:ir\:\:classStmt(":name", { {% for base in :bases %}":base",{% endfor %} }); { py\:\:ir\:\:Block & __block = __cls->body; :body|expand } __block.add(__cls); }
